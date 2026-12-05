@@ -1,0 +1,8 @@
+logs/
+*.tmp
+__pycache__/
+.claude/worktrees/
+.claude/settings.local.json
+proofs/.lake/
+*.aux
+.env

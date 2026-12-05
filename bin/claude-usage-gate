@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# claude-usage-gate — shared check for ALL scheduled Claude agents on this VPS.
+# Rule: if Claude plan usage (5-hour or 7-day window) is above MAX %, do not start an autonomous agent,
+# so there is always quota left for you.
+#   exit 0 = OK to run · exit 1 = usage too high · exit 2 = usage unknown (treated as "don't run")
+# Usage:   claude-usage-gate <caller-name>
+# Override for one run: CLAUDE_USAGE_MAX=80 <script>   ·   bypass: FORCE_USAGE=1
+# Fail open when usage cannot be read: USAGE_UNKNOWN_OK=1
+# Log: /var/log/claude-usage-gate.log (falls back to ~/.claude-usage-gate.log)
+#
+# NOTE: reads the usage numbers from the same (unofficial, undocumented) endpoint the Claude app uses for its usage
+# bars, with the OAuth token from `claude` login. If Anthropic changes it, the gate reports "unknown" and blocks
+# runs (exit 2) — set USAGE_UNKNOWN_OK=1 in run-agent.sh, or remove the gate line, if that happens.
+set -u
+MAX=${CLAUDE_USAGE_MAX:-60}
+LOG=/var/log/claude-usage-gate.log
+[ -w "$LOG" ] || LOG="$HOME/.claude-usage-gate.log"
+CRED="$HOME/.claude/.credentials.json"
+CALLER=${1:-agent}
+
+say() { echo "$(date -Is) [$CALLER] $*" | tee -a "$LOG"; }
+unknown() { say "usage unknown: $*"; [ "${USAGE_UNKNOWN_OK:-0}" = 1 ] && exit 0; exit 2; }
+[ "${FORCE_USAGE:-0}" = 1 ] && { say "bypassed (FORCE_USAGE=1)"; exit 0; }
+
+token() { python3 -c "
+import json,time,sys
+o=json.load(open('$CRED'))['claudeAiOauth']
+sys.stdout.write(o['accessToken'] if o['expiresAt']/1000 > time.time()+120 else '')" 2>/dev/null; }
+
+TOK=$(token)
+if [ -z "$TOK" ]; then   # expired: let the CLI refresh it (no model call), then re-read
+  "$HOME/.local/bin/claude" auth status </dev/null >/dev/null 2>&1
+  TOK=$(token)
+fi
+[ -z "$TOK" ] && unknown "login token missing or expired (run 'claude' and /login)"
+
+JSON=$(curl -s --max-time 20 https://api.anthropic.com/api/oauth/usage \
+  -H "Authorization: Bearer $TOK" -H "anthropic-beta: oauth-2025-04-20" -H "Content-Type: application/json")
+RES=$(python3 -c "
+import json,sys
+d=json.loads(sys.argv[1]); m=float(sys.argv[2])
+w={k:(d.get(k) or {}).get('utilization') for k in ('five_hour','seven_day')}
+if all(v is None for v in w.values()): print('UNKNOWN'); sys.exit()
+txt=' '.join(f\"{k}={v:.0f}%\" for k,v in w.items() if v is not None)
+print(('HIGH ' if any(v is not None and v>m for v in w.values()) else 'OK ')+txt)" "$JSON" "$MAX" 2>/dev/null)
+
+case "$RES" in
+  OK*)   say "ok: ${RES#OK } (limit ${MAX}%)"; exit 0 ;;
+  HIGH*) say "BLOCKED: ${RES#HIGH } is above ${MAX}%"; exit 1 ;;
+  *)     unknown "API answer: $(echo "$JSON" | head -c 120)" ;;
+esac

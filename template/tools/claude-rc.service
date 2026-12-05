@@ -1,0 +1,18 @@
+[Unit]
+Description=Claude Code Remote Control server ({{NAME}}) for the research workspace
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=forking
+User={{USER}}
+Environment=HOME={{HOME}}
+Environment=PATH={{HOME}}/.local/bin:{{HOME}}/.elan/bin:{{HOME}}/work/venv/bin:/usr/local/bin:/usr/bin:/bin
+WorkingDirectory={{DIR}}
+ExecStart=/usr/bin/tmux new-session -d -s rc-{{NAME}} -c {{DIR}} "while true; do {{HOME}}/.local/bin/claude remote-control --name {{NAME}} --spawn=same-dir; sleep 30; done"
+ExecStop=/usr/bin/tmux kill-session -t rc-{{NAME}}
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

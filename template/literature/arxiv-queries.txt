@@ -1,0 +1,6 @@
+# arXiv API search queries for the arxiv-scan skill, one per line (lines starting with # are ignored).
+# Syntax: https://info.arxiv.org/help/api/user-manual.html#query_details  (ti: abs: au: all: cat:, AND/OR/ANDNOT,
+# quotes as %22, spaces as +). Replace the examples with your field's terms.
+abs:%22ground+state+preparation%22+AND+cat:quant-ph
+abs:%22fault-tolerant%22+AND+abs:%22resource+estimate%22
+# au:Lastname_F
