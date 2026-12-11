@@ -35,6 +35,24 @@ print(last[:200].replace('\n', ' '))
 EOF
 }
 
+_caw_turn_ended() {  # prints "yes" if the transcript's last turn finished normally (turn_duration after the last assistant message, no API error)
+  python3 - "$1" <<'EOF2' 2>/dev/null
+import json, sys
+ended = False; last = ''
+for line in open(sys.argv[1], encoding='utf-8', errors='replace'):
+    try: j = json.loads(line)
+    except Exception: continue
+    m = j.get('message') or {}
+    if m.get('role') == 'assistant':
+        ended = False
+        for c in m.get('content') or []:
+            if isinstance(c, dict) and c.get('type') == 'text': last = c.get('text', '')
+    elif j.get('type') == 'system' and j.get('subtype') == 'turn_duration':
+        ended = True
+print('yes' if ended and not last.startswith('API Error') else 'no')
+EOF2
+}
+
 wait_session() {
   local deadline=$(( $(date +%s) + MAX_MIN * 60 )) resumes=0 blocked_since=0 idle_since=0 status now sid tf last reason out new
   STATE=""
@@ -58,6 +76,9 @@ wait_session() {
     last=""; [ -n "$tf" ] && last=$(_caw_last_text "$tf")
     reason=""
     case "$last" in "API Error"*) reason="api-error: ${last:0:80}";; esac
+    if [ -z "$reason" ] && [ -n "$tf" ] && [ "$(_caw_turn_ended "$tf")" = yes ]; then
+      echo "$(date +%H:%M) session $ID blocked but its turn ended normally: counting as finished" >> "$LOG"; STATE="done"; return 0
+    fi
     [ -z "$reason" ] && [ $(( now - blocked_since )) -ge $(( STALL_MIN * 60 )) ] && reason="stalled ${STALL_MIN} min (blocked)"
     [ -z "$reason" ] && continue
     "$CLAUDE" stop "$ID" </dev/null >/dev/null 2>&1
