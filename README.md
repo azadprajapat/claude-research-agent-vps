@@ -35,6 +35,7 @@ Built for researchers: anyone whose work is papers, proofs and numerics. It was 
 | [`template/`](template) | The research workspace: agent charter (`CLAUDE.md`), state files, 9 skills, run scripts |
 | [`bin/claude-usage-gate`](bin/claude-usage-gate) | Never start an autonomous run when your Claude plan usage is above a limit (default 60 %) |
 | [`lib/claude-agent-wait.sh`](lib/claude-agent-wait.sh) | Waits for a background session; resumes it if the API connection dropped |
+| [`bin/rr-scheduler.sh`](bin/rr-scheduler.sh) + [`ensure-home.sh`](bin/ensure-home.sh) + [`worker-run.sh`](bin/worker-run.sh) | Optional: several agents on one VPS, one at a time in round-robin order, plus a health check ([docs/12](docs/12-multiple-agents.md)) |
 
 ## Setup in 7 steps (≈ 1 hour)
 
@@ -47,7 +48,8 @@ Built for researchers: anyone whose work is papers, proofs and numerics. It was 
 7. **Connect from the Claude app (Remote Control)** and give the first goal → [docs/07-remote-control-and-daily-use.md](docs/07-remote-control-and-daily-use.md)
 
 Then: [Lean 4 + Mathlib](docs/08-lean.md) · [How the research loop works](docs/09-research-workflow.md) ·
-[Troubleshooting](docs/10-troubleshooting.md) · [Security notes](docs/11-security.md)
+[Troubleshooting](docs/10-troubleshooting.md) · [Security notes](docs/11-security.md) ·
+[Several agents on one VPS](docs/12-multiple-agents.md)
 
 ## Requirements
 

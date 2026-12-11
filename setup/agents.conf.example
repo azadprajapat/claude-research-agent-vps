@@ -1,0 +1,9 @@
+# Round-robin turn order for bin/rr-scheduler.sh. Copy to ~/agents.conf.
+# One line per agent: <slot> <label> <max_min> <command>
+#   slot     1, 2, 3, ... in turn order
+#   label    short name; logs go to ~/logs/<label>/rr.log
+#   max_min  hard time limit for one turn (the scheduler adds 5 min for the agent's own clean-up)
+#   command  the agent's run script (it does its own usage gate, pending check and push)
+# Turns are separated by a 15 min buffer (RR_BUFFER_MIN).
+1  research   90   ~/work/research/run-agent.sh
+2  second     60   ~/work/second/run-agent.sh
